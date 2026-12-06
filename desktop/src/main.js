@@ -17,7 +17,8 @@ const {
   INHERITED_BACKEND_KEYS,
   sanitizeBackendEnv,
   healthGet,
-  dataMode
+  dataMode,
+  applyCspHeader
 } = require('./security-helpers');
 
 const DEV = process.argv.includes('--dev') || !app.isPackaged;
@@ -572,9 +573,7 @@ function installCsp() {
       "frame-ancestors 'none'",
       "form-action 'self'"
     ].join('; ');
-    const headers = { ...details.responseHeaders };
-    headers['Content-Security-Policy'] = [csp];
-    callback({ responseHeaders: headers });
+    callback({ responseHeaders: applyCspHeader(details.responseHeaders, csp) });
   });
 }
 

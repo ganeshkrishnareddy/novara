@@ -53,10 +53,24 @@ function dataMode(isDirectory) {
   return isDirectory ? 0o700 : 0o600;
 }
 
+/* Replace any existing Content-Security-Policy header regardless of casing so
+ * upstream lowercase headers do not leave a duplicate policy alongside ours. */
+function applyCspHeader(responseHeaders, csp) {
+  const headers = {};
+  for (const [key, value] of Object.entries(responseHeaders || {})) {
+    if (key.toLowerCase() !== 'content-security-policy') {
+      headers[key] = value;
+    }
+  }
+  headers['Content-Security-Policy'] = [csp];
+  return headers;
+}
+
 module.exports = {
   INHERITED_BACKEND_KEYS,
   sanitizeBackendEnv,
   healthClientFor,
   healthGet,
-  dataMode
+  dataMode,
+  applyCspHeader
 };

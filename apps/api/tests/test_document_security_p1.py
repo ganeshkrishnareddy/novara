@@ -128,8 +128,10 @@ def test_pm040_secret_vault_hides_plaintext_and_rotates_named_key(client, db_ses
 # ---------------------------------------------------------------------------
 
 
-def test_pm156_encrypted_file_bytes_at_rest_and_transport_headers(client, db_session):
+def test_pm156_encrypted_file_bytes_at_rest_and_transport_headers(client, db_session, monkeypatch):
     """PM-156: only ciphertext is stored; download restores bytes with headers."""
+    test_key = base64.b64encode(b"pm156-test-encryption-key-32byte").decode("ascii")
+    monkeypatch.setenv(sec.KEY_ENV, f"k1:{test_key}:active")
     wid, headers = _setup(client, "AtRest", "atrest@example.com")
     document = _doc(client, wid, headers)
     plaintext = b"%PDF-1.7\nCONFIDENTIAL-BYTES-KEEP-OUT-OF-DB\n%%EOF\n"

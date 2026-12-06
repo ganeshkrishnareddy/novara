@@ -319,12 +319,12 @@ function loadingView(title, sub) {
   renderViewHtml(pageHead('Workspace', title, sub) +
     '<div class="loading-grid">' +
     Array.from({ length: 5 }, function () {
-      return '<div class="loading-card"><div class="skeleton skeleton-line" style="width:60%"></div>' +
-        '<div class="skeleton skeleton-line" style="width:35%;height:26px;margin-top:18px"></div></div>';
+      return '<div class="loading-card"><div class="skeleton skeleton-line w-60"></div>' +
+        '<div class="skeleton skeleton-line skeleton-stat"></div></div>';
     }).join('') +
-    '</div><div class="card"><div class="card-body"><div class="skeleton skeleton-line" style="width:40%"></div>' +
-    '<div class="skeleton skeleton-line" style="width:90%"></div>' +
-    '<div class="skeleton skeleton-line" style="width:75%"></div></div></div>');
+    '</div><div class="card"><div class="card-body"><div class="skeleton skeleton-line w-40"></div>' +
+    '<div class="skeleton skeleton-line w-90"></div>' +
+    '<div class="skeleton skeleton-line w-75"></div></div></div>');
 }
 
 /* Toast */
@@ -621,7 +621,7 @@ function renderAuth(route, initialError) {
     '<section class="auth-story"><div class="auth-story-inner">' +
     '<div class="brand"><div class="brand-mark">N</div><div><div class="brand-name">NOVARA</div>' +
     '<div class="brand-sub">Business operating system</div></div></div>' +
-    '<div style="margin-top:72px"><h2 class="auth-claim">Everything Connected.<br><em>Everything Under Control.</em></h2>' +
+    '<div class="mt-72"><h2 class="auth-claim">Everything Connected.<br><em>Everything Under Control.</em></h2>' +
     '<p class="auth-lede">One calm place for your customer records, follow-up work and the events that connect them.</p>' +
     '<div class="auth-features">' + STORY_FEATURES.map(function (f) {
       return '<div class="auth-feature"><div class="auth-feature-icon">' + icon(f[0], 17) + '</div><div>' +
@@ -795,7 +795,7 @@ function renderApp() {
     '<div class="brand-name">NOVARA</div><div class="brand-sub">Business operating system</div></div></div>' +
     '<nav class="nav-scroll">' + renderNav(route) + '</nav>' +
     '<div class="sidebar-foot"><button class="side-user" data-action="nav" data-route="profile">' +
-    avatar(user.display_name || user.email, 'sm') + '<div style="min-width:0">' +
+    avatar(user.display_name || user.email, 'sm') + '<div class="min-w-0">' +
     '<div class="side-user-name">' + esc(user.display_name || 'User') + '</div>' +
     '<div class="side-user-mail">' + esc(user.email || '') + '</div></div>' +
     '<span class="chev">' + icon('chevronRight', 15) + '</span></button></div></aside>' +
@@ -1206,11 +1206,11 @@ function loadCommunity(token) {
   html += '<section class="card"><div class="card-head"><div class="card-head-main">' +
     '<div class="card-title">Public project links</div>' +
     '<div class="card-sub">Open-source participation stays voluntary</div></div></div>' +
-    '<div class="card-body"><div class="row" style="flex-wrap:wrap;gap:10px">' +
+    '<div class="card-body"><div class="row flex-wrap gap-10">' +
     links.map(function (entry) {
       const glyph = icon(entry[0], 15);
       if (!entry[3]) {
-        return '<div class="btn btn--ghost" style="opacity:.7;cursor:default">' + glyph + ' ' +
+        return '<div class="btn btn--ghost btn--static">' + glyph + ' ' +
           esc(entry[1]) + ' — ' + esc(entry[2]) + '</div>';
       }
       return '<a class="btn" href="' + attr(entry[3]) + '" target="_blank" rel="noopener noreferrer">' +
@@ -1222,7 +1222,7 @@ function loadCommunity(token) {
     '<div class="card-title">Contribute</div>' +
     '<div class="card-sub">Recognition follows useful work, not engagement metrics</div></div></div>' +
     '<div class="card-body"><p class="muted">Accepted bug reports, merged code, documentation, translations, accessibility work, reproducible QA reports and useful integration adapters are eligible for human review. Benefits are subject to published criteria and an approved budget. A star is not a qualifying contribution and never unlocks a feature.</p>' +
-    '<div class="row" style="flex-wrap:wrap;gap:10px">' +
+    '<div class="row flex-wrap gap-10">' +
     '<a class="btn" href="' + attr(repo + '/issues/new') + '" target="_blank" rel="noopener noreferrer">' + icon('zap', 15) + ' Report an issue</a>' +
     '<a class="btn" href="' + attr(repo + '/blob/main/docs/COMMUNITY_CONTRIBUTION_PROGRAM.md') + '" target="_blank" rel="noopener noreferrer">' + icon('note', 15) + ' Contribution guide</a>' +
     '<a class="btn" href="' + attr(repo + '/blob/main/docs/SECURITY_REPORT.md') + '" target="_blank" rel="noopener noreferrer">' + icon('shield', 15) + ' Security policy</a>' +
@@ -1295,7 +1295,7 @@ async function loadInsights(token) {
           const count = Number(row.count || 0);
           const pct = maxCount ? Math.max(3, Math.round(count / maxCount * 100)) : 0;
           return '<div class="bar-row"><div class="bar-label mono">' + esc(row.event_type) + '</div>' +
-            '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%"></div></div>' +
+            '<div class="bar-track"><div class="bar-fill" data-bar-width="' + pct + '"></div></div>' +
             '<div class="bar-value">' + count + '</div></div>';
         }).join('') + '</div>'
         : emptyState('activity', 'No events yet', 'Event volume will appear as workflows run.'))) +
@@ -1711,14 +1711,14 @@ function renderContactsPage(token) {
     '<input class="input" type="search" placeholder="Search name, email, company…" value="' + attr(f.search) + '" data-input="contact-search" aria-label="Search contacts"></div>' +
     '<select class="select" data-change="contact-filter" data-key="lifecycle_stage" aria-label="Lifecycle stage">' +
     selectOptions([['', 'All stages'], ['lead', 'Lead'], ['qualified', 'Qualified'], ['customer', 'Customer']], f.lifecycle_stage) + '</select>' +
-    '<input class="input" type="search" style="max-width:150px" placeholder="Filter by tag" value="' + attr(f.tag) + '" data-input="contact-tag" aria-label="Filter by tag">' +
+    '<input class="input max-w-150" type="search" placeholder="Filter by tag" value="' + attr(f.tag) + '" data-input="contact-tag" aria-label="Filter by tag">' +
     '<select class="select" data-change="contact-filter" data-key="archived" aria-label="Archive status">' +
     selectOptions([['false', 'Active'], ['true', 'Archived']], f.archived) + '</select>' +
     '<select class="select" data-change="contact-filter" data-key="sort" aria-label="Sort order">' +
     selectOptions([['created_at:desc', 'Newest first'], ['created_at:asc', 'Oldest first'], ['updated_at:desc', 'Recently updated'],
       ['full_name:asc', 'Name A–Z'], ['full_name:desc', 'Name Z–A'], ['email:asc', 'Email A–Z']], f.sort) + '</select>' +
-    '</div><div id="contacts-results"><div class="card-body"><div class="skeleton skeleton-line" style="width:80%"></div>' +
-    '<div class="skeleton skeleton-line" style="width:65%"></div></div></div></section>');
+    '</div><div id="contacts-results"><div class="card-body"><div class="skeleton skeleton-line w-80"></div>' +
+    '<div class="skeleton skeleton-line w-65"></div></div></div></section>');
   return refreshContactsTable(token);
 }
 
@@ -1817,7 +1817,7 @@ async function loadContactDetail(id, token) {
 
   html += '<section class="card"><div class="card-head"><div class="card-head-main"><div class="card-title">Contact profile</div></div>' +
     statusBadge(c.archived ? 'archived' : c.lifecycle_stage) + '</div><div class="card-body">' +
-    '<div class="ident-head" style="margin-bottom:24px">' + avatar(c.full_name || c.email, 'lg') + '<div>' +
+    '<div class="ident-head mb-24">' + avatar(c.full_name || c.email, 'lg') + '<div>' +
     '<div class="ident-name">' + esc(c.full_name || c.email) + '</div><div class="ident-mail">' + esc(c.email) + '</div></div></div>' +
     '<dl class="kv"><dt>Company</dt><dd>' + esc(c.company_name || '—') + '</dd>' +
     '<dt>Phone</dt><dd>' + esc(c.phone || '—') + '</dd>' +
@@ -1855,7 +1855,7 @@ async function loadContactDetail(id, token) {
       '<button class="btn btn--sm" data-action="consent-resubscribe" data-id="' + attr(c.id) + '">Resubscribe</button>' +
       '<button class="btn btn--sm" data-action="consent-dnc" data-id="' + attr(c.id) + '">Set global DNC</button>' +
       '<button class="btn btn--sm" data-action="consent-preferences" data-id="' + attr(c.id) + '">Manage preferences</button>' +
-      '</div><p class="tiny faint" style="margin-top:12px">Tokens are generated when a control is used and are never shown on screen.</p></div>') +
+      '</div><p class="tiny faint mt-12">Tokens are generated when a control is used and are never shown on screen.</p></div>') +
     '</section>';
 
   html += '<section class="card"><div class="card-head"><div class="card-head-main"><div class="card-title">Notes</div>' +
@@ -1864,9 +1864,9 @@ async function loadContactDetail(id, token) {
       : (notes.length ? notes.map(function (n) {
         return '<div class="note-item"><div class="row-between"><div class="row">' + avatar(n.author_id, 'sm') +
           '<span class="tiny muted">Recorded by ' + esc(String(n.author_id).slice(0, 8)) + ' · ' + esc(relTime(n.created_at)) + '</span></div></div>' +
-          '<div class="note-body" style="margin-top:8px">' + esc(n.body) + '</div></div>';
+          '<div class="note-body mt-8">' + esc(n.body) + '</div></div>';
       }).join('') : emptyState('note', 'No notes yet', 'Add the first note to keep context with this contact.'))) +
-    (can(P.noteWrite) ? '<form class="card-body" data-form="add-note" data-contact-id="' + attr(c.id) + '" style="border-top:1px solid var(--line-soft)">' +
+    (can(P.noteWrite) ? '<form class="card-body border-top-soft" data-form="add-note" data-contact-id="' + attr(c.id) + '">' +
       field('note_body', 'New note', { type: 'textarea', placeholder: 'What should the team know?', span: true, required: true }) +
       '<div class="form-actions"><button class="btn btn--primary btn--sm" type="submit">' + icon('plus', 15) + ' Add note</button></div></form>' : '') +
     '</section>';
@@ -2230,15 +2230,15 @@ async function loadProjectDetail(projectId, token) {
   html += '<section class="card"><div class="card-head"><div class="card-head-main">' +
     '<div class="card-title">Delivery progress</div>' +
     '<div class="card-sub">Counts come from real work items; no velocity or burndown data is invented.</div>' +
-    '</div></div><div class="card-body"><div class="row" style="gap:12px;flex-wrap:wrap">' +
+    '</div></div><div class="card-body"><div class="row gap-12 flex-wrap">' +
     progressBuckets.map(function (bucket) {
       const value = Number(progress[bucket[0]] || 0);
       const width = Math.min(100, (100 * value) / maxBucket);
       return '<div class="progress-bucket-card" data-progress-bucket="' + attr(bucket[0]) + '">' +
         '<div class="card-sub">' + esc(bucket[1]) + '</div>' +
         '<div class="stat-value">' + esc(String(value)) + '</div>' +
-        '<div style="height:6px;border-radius:999px;background:var(--line-soft);overflow:hidden;margin-top:8px">' +
-        '<div style="height:100%;width:' + width + '%;background:var(--blue);border-radius:999px"></div>' +
+        '<div class="progress-track">' +
+        '<div class="progress-fill" data-bar-width="' + width + '"></div>' +
         '</div></div>';
     }).join('') + '</div>' +
     '<div class="list-row" data-progress-percent><div class="list-row-main">' +
@@ -2246,9 +2246,9 @@ async function loadProjectDetail(projectId, token) {
     '<div class="list-row-sub">' + esc(String(progress.done_items || 0) + ' of ' +
       String(progress.total_items || 0) + ' complete / ' +
       String(progress.completion_percent || 0) + '%') + '</div>' +
-    '<div style="height:6px;border-radius:999px;background:var(--line-soft);overflow:hidden;margin-top:8px">' +
-    '<div style="height:100%;width:' + Number(progress.completion_percent || 0) +
-    '%;background:var(--blue);border-radius:999px"></div></div></div></div></div></section>';
+    '<div class="progress-track">' +
+    '<div class="progress-fill" data-bar-width="' + Number(progress.completion_percent || 0) +
+    '"></div></div></div></div></div></section>';
 
   if (members !== null) {
     const memberOptions = assignees.filter(function (a) {
@@ -2301,7 +2301,7 @@ async function loadProjectDetail(projectId, token) {
       selectOptions([['', 'All views']].concat(savedViews.map(function (v) { return [v.id, v.name]; })), '') +
       '</select>' : '') +
     '<span class="muted tiny">' + items.length + ' shown</span>' +
-    (can(P.taskWrite) ? '<span class="row" style="margin-left:auto;gap:6px">' +
+    (can(P.taskWrite) ? '<span class="row ml-auto gap-6">' +
       '<button class="btn btn--sm btn--ghost" data-action="work-item-board">' + icon('grid', 13) + ' Board</button>' +
       '<button class="btn btn--sm btn--ghost" data-action="work-item-labels">' + icon('tag', 13) + ' Labels</button>' +
       '<button class="btn btn--sm btn--ghost" data-action="work-item-modules">' + icon('layers', 13) + ' Modules</button>' +
@@ -2671,7 +2671,7 @@ async function loadDrafts(token) {
         esc(contactLabel(map, d.contact_id)) + (d.approved_at ? ' · Approved ' + esc(fmtDateTime(d.approved_at)) : '') +
         '</div></div>' + statusBadge(d.status) +
         (can(P.outreachApprove) && d.status === 'draft' ? '<button class="btn btn--sm btn--primary" data-action="approve-draft" data-id="' + attr(d.id) + '">' + icon('check', 14) + ' Approve</button>' : '') +
-        '</div><div class="card-body"><p class="small" style="white-space:pre-wrap">' + esc(d.body) + '</p>' +
+        '</div><div class="card-body"><p class="small pre-wrap">' + esc(d.body) + '</p>' +
         '<div class="divider"></div><div class="row tiny muted"><span class="mono">' + esc(d.id) + '</span>' +
         (d.approved_by ? '<span>· Approved by ' + esc(String(d.approved_by).slice(0, 8)) + '</span>' : '') + '</div></div></section>';
     }).join('') + '</div>';
@@ -2728,7 +2728,7 @@ async function loadWorkspacesPage(token) {
     }).join('') + '</div>';
   }
 
-  html += '<div class="stack" style="margin-top:24px">';
+  html += '<div class="stack mt-24">';
   if (can(P.memberManage)) {
     html += '<section class="card"><div class="card-head"><div class="card-head-main"><div class="card-title">Members</div>' +
       '<div class="card-sub">People with access to this workspace</div></div>' +
@@ -2760,10 +2760,10 @@ async function loadWorkspacesPage(token) {
         field('currency', 'Currency', { value: cfg.currency || '', placeholder: 'INR' }) +
         '<div class="field span-2"><button type="submit" class="btn btn--primary">' + icon('check', 15) + ' Save settings</button></div>' +
         '</form></div>' : '<div class="card-body small muted">You need workspace management permission to change these settings.</div>') +
-      '<div class="card-body" style="border-top:1px solid var(--line-soft)"><div class="row-between"><div>' +
+      '<div class="card-body border-top-soft"><div class="row-between"><div>' +
       '<div class="card-title">Feature flags</div>' +
       '<div class="card-sub">Deterministic, workspace-isolated evaluation across environments</div></div>' +
-      '<div class="field" style="min-width:170px"><label class="field-label" for="flag-environment">Environment</label>' +
+      '<div class="field min-w-170"><label class="field-label" for="flag-environment">Environment</label>' +
       '<select class="select" id="flag-environment" data-change="flag-environment">' +
       selectOptions([['production', 'Production'], ['dev', 'Development'], ['staging', 'Staging'], ['test', 'Test']], state.flagEnvironment) +
       '</select></div></div>' +
@@ -2774,7 +2774,7 @@ async function loadWorkspacesPage(token) {
             '<td class="small mono">' + esc(String(f.default_value || 'off')) + '</td>' +
             '<td>' + statusBadge(f.enabled ? 'enabled' : 'disabled') + '</td>' +
             '<td class="small">' + esc(String(f.rollout_percent)) + '%</td>' +
-            '<td><div class="row" style="gap:6px">' +
+            '<td><div class="row gap-6">' +
             '<button class="btn btn--sm btn--ghost" data-action="flag-rules" data-key="' + attr(f.key) + '">' + icon('layers', 13) + ' Rules</button>' +
             '<button class="btn btn--sm btn--ghost" data-action="flag-exposures" data-key="' + attr(f.key) + '">' + icon('activity', 13) + ' Exposure</button>' +
             (can(P.workspaceManage)
@@ -2783,15 +2783,15 @@ async function loadWorkspacesPage(token) {
               : '') + '</div></td></tr>';
         }).join('') + '</tbody></table></div>'
         : emptyState('zap', 'No flags', 'Workspace feature flags will appear here.')) +
-      (can(P.workspaceManage) ? '<div class="row" style="gap:10px;margin-top:16px;flex-wrap:wrap">' +
-        '<form data-form="workspace-flag-create" class="form-grid" style="flex:1;min-width:260px">' +
+      (can(P.workspaceManage) ? '<div class="row gap-10 mt-16 flex-wrap">' +
+        '<form data-form="workspace-flag-create" class="form-grid flex-1-min-260">' +
         field('key', 'New flag key', { required: true, placeholder: 'new_checkout', span: true }) +
         field('default_value', 'Default value', { value: 'off', placeholder: 'off' }) +
         '<div class="field"><button type="submit" class="btn">' + icon('plus', 15) + ' Add flag</button></div></form>' +
-        '<form data-form="sdk-connection-create" class="form-grid" style="flex:1;min-width:260px">' +
+        '<form data-form="sdk-connection-create" class="form-grid flex-1-min-260">' +
         field('name', 'SDK connection name', { required: true, placeholder: 'Web client', span: true }) +
         '<div class="field"><button type="submit" class="btn">' + icon('link', 15) + ' Create SDK key</button></div></form>' +
-        '</div><button class="btn btn--sm btn--ghost" data-action="flag-sdk-payload" style="margin-top:8px">' +
+        '</div><button class="btn btn--sm btn--ghost mt-8" data-action="flag-sdk-payload">' +
         icon('copy', 14) + ' View SDK payload</button>' : '') +
       '</div></section>';
   }
@@ -2873,20 +2873,20 @@ async function loadSettings(token) {
     '<div class="card-sub">Other sessions are revoked when your password changes.</div></div></div>' +
     '<div class="card-body"><form data-form="change-password">' +
     field('current_password', 'Current password', { type: 'password', required: true, autocomplete: 'current-password' }) +
-    '<div style="height:16px"></div>' +
+    '<div class="spacer-16"></div>' +
     field('new_password', 'New password', { type: 'password', required: true, min: '8', autocomplete: 'new-password', hint: 'At least 8 characters.' }) +
     '<div class="form-actions"><button class="btn btn--primary" type="submit">' + icon('lock', 15) + ' Update password</button></div>' +
     '</form></div></section>';
 
   html += '<section class="card"><div class="card-head"><div class="card-head-main"><div class="card-title">Email verification</div>' +
     '<div class="card-sub">Current status: ' + (me.user.email_verified ? 'verified' : 'not verified') + '</div></div></div>' +
-    '<div class="card-body"><div class="row" style="margin-bottom:16px">' +
+    '<div class="card-body"><div class="row mb-16">' +
     '<button class="btn" data-action="verify-request">' + icon('mail', 15) + ' Request verification token</button></div>' +
     '<form data-form="verify-confirm"><div class="form-grid">' +
     field('verify_token', 'Verification token', { required: true, placeholder: 'Paste your single-use token' }) +
-    '<div style="display:flex;align-items:flex-end"><button class="btn" type="submit">' + icon('check', 15) + ' Verify</button></div>' +
+    '<div class="flex-end"><button class="btn" type="submit">' + icon('check', 15) + ' Verify</button></div>' +
     '</div></form>' + (me.user.email_verified ? '' :
-      '<p class="tiny faint" style="margin-top:12px">The API does not send mail. A token is returned on screen only when the API runs in development mode.</p>') +
+      '<p class="tiny faint mt-12">The API does not send mail. A token is returned on screen only when the API runs in development mode.</p>') +
     '</div></section>';
 
   html += '<section class="card"><div class="card-head"><div class="card-head-main"><div class="card-title">Sign out</div>' +
@@ -2905,7 +2905,7 @@ async function loadSettings(token) {
               const active = m.status === 'active';
               const roleControl = m.role === 'owner' || isMe
                 ? statusBadge(m.role)
-                : '<select class="select" style="min-width:150px" data-change="member-role" data-user-id="' + attr(m.user_id) + '">' +
+                : '<select class="select min-w-150" data-change="member-role" data-user-id="' + attr(m.user_id) + '">' +
                   selectOptions([['admin', 'Admin'], ['sales_manager', 'Sales manager'],
                     ['sales_rep', 'Sales rep'], ['marketing', 'Marketing'],
                     ['support', 'Support'], ['read_only', 'Read only']], m.role) + '</select>';
@@ -2914,13 +2914,13 @@ async function loadSettings(token) {
                 : '<button class="btn btn--sm btn--ghost" data-action="' +
                   (active ? 'suspend-member' : 'reactivate-member') + '" data-user-id="' +
                   attr(m.user_id) + '">' + (active ? 'Suspend' : 'Reactivate') + '</button>';
-              return '<div class="list-row" style="margin:0 -24px;padding-left:24px;padding-right:24px">' + avatar(m.display_name || m.email, 'sm') +
+              return '<div class="list-row list-row--bleed">' + avatar(m.display_name || m.email, 'sm') +
                 '<div class="list-row-main"><div class="list-row-title">' + esc(m.display_name || m.email) +
                 (isMe ? ' <span class="muted tiny">(you)</span>' : '') + '</div>' +
                 '<div class="list-row-sub">' + esc(m.email) + '</div></div>' +
                 '<div class="list-row-side row">' + roleControl + lifecycle + '</div></div>';
             }).join(''))) +
-          '<p class="tiny faint" style="margin-top:12px">Suspending a member revokes workspace access on the next request, including existing sessions. The last active owner cannot be suspended.</p>' : '') + '</div></section>';
+          '<p class="tiny faint mt-12">Suspending a member revokes workspace access on the next request, including existing sessions. The last active owner cannot be suspended.</p>' : '') + '</div></section>';
   }
 
   if (can(P.workspaceManage)) {
@@ -2936,7 +2936,7 @@ async function loadSettings(token) {
             '<td class="small">' + (k.scopes || []).map(function (s) { return '<span class="chip">' + esc(s) + '</span>'; }).join(' ') + '</td>' +
             '<td class="small">' + statusBadge(k.revoked_at ? 'revoked' : 'active') +
             (k.expires_at ? ' <span class="muted">expires ' + esc(fmtDate(k.expires_at)) + '</span>' : '') + '</td>' +
-            '<td><div class="row" style="gap:6px">' +
+            '<td><div class="row gap-6">' +
             (k.revoked_at ? '' :
               '<button class="btn btn--sm btn--ghost" data-action="api-key-rotate" data-id="' + attr(k.id) + '">' + icon('refresh', 13) + ' Rotate</button>' +
               '<button class="btn btn--sm btn--ghost" data-action="api-key-revoke" data-id="' + attr(k.id) + '">' + icon('close', 13) + ' Revoke</button>') +
@@ -2948,7 +2948,7 @@ async function loadSettings(token) {
       field('scopes', 'Scopes (comma-separated)', { required: true, placeholder: 'contact:read,task:read' }) +
       '<div class="field"><button type="submit" class="btn btn--primary">' + icon('plus', 15) + ' Issue key</button></div>' +
       '</form>' +
-      '<p class="tiny faint" style="margin-top:12px">Allowed scopes are your own permissions. A key cannot manage other keys, and the secret is never stored or shown again.</p>' +
+      '<p class="tiny faint mt-12">Allowed scopes are your own permissions. A key cannot manage other keys, and the secret is never stored or shown again.</p>' +
       '</div></section>';
   }
 
@@ -3450,11 +3450,10 @@ async function processForm(name, fd, form) {
     if (!overlayResponse.ok) throw new Error('The watermark overlay could not be rendered.');
     const overlayUrl = URL.createObjectURL(await overlayResponse.blob());
     const pages = [1, 2, 3].map(function (pageNumber) {
-      return '<div style="position:relative;height:180px;margin:10px 0;overflow:hidden;' +
-        'border:1px solid var(--line-soft);background:#fff">' +
-        '<div style="padding:24px;color:var(--muted)">Page ' + pageNumber + ' of 3 · preview</div>' +
+      return '<div class="doc-preview-frame">' +
+        '<div class="doc-preview-label">Page ' + pageNumber + ' of 3 · preview</div>' +
         '<img src="' + attr(overlayUrl) + '" alt="Attributed watermark for ' + attr(view.viewer_email) +
-        '" style="position:absolute;inset:0;width:100%;height:100%;opacity:.62;pointer-events:none"></div>';
+        '" class="doc-preview-overlay"></div>';
     }).join('');
     showFormResult(form,
       '<div class="info-banner">' + icon('info', 16) + '<div>Watermark generated for ' +
@@ -6374,9 +6373,9 @@ function currentProjectId() {
 async function openWorkItemBoard() {
   const board = await api(apiW('/projects/' + encodeURIComponent(currentProjectId()) + '/board'));
   const columns = (board && board.columns) || [];
-  const body = columns.length ? '<div class="row" style="gap:12px;align-items:flex-start;overflow-x:auto">' +
+  const body = columns.length ? '<div class="row row--board">' +
     columns.map(function (c) {
-      return '<div style="min-width:190px;flex:1"><div class="card-title" style="margin-bottom:8px">' +
+      return '<div class="flex-1-min-190"><div class="card-title mb-8">' +
         esc(c.name) + ' <span class="muted tiny">' + (c.items || []).length + '</span></div>' +
         (c.items || []).map(function (i) {
           return '<div class="list-row"><div class="list-row-main"><div class="list-row-title small">' +
@@ -6389,14 +6388,14 @@ async function openWorkItemBoard() {
 async function openWorkItemLabels() {
   const labels = await api(apiW('/projects/' + encodeURIComponent(currentProjectId()) + '/labels'));
   const body = (labels || []).map(function (l) {
-    return '<div class="list-row"><span class="badge" style="background:' + esc(l.color || '#dfe8e4') + '">' +
+    return '<div class="list-row"><span class="badge" data-badge-bg="' + esc(l.color || '#dfe8e4') + '">' +
       esc(l.name) + '</span></div>';
   }).join('');
   openModal({
     title: 'Project labels',
     sub: 'Labels are workspace-scoped and filter work items.',
     body: '<div class="card-body">' + (body || emptyState('tag', 'No labels', 'Create a label to organise work.')) +
-      '<form data-form="project-label-create" class="form-grid" style="margin-top:16px">' +
+      '<form data-form="project-label-create" class="form-grid mt-16">' +
       field('name', 'Label name', { required: true, span: true }) +
       '<div class="field"><button type="submit" class="btn">' + icon('plus', 14) + ' Add label</button></div></form></div>',
   });
@@ -6450,7 +6449,7 @@ async function openFlagRules(key) {
     title: 'Flag rules — ' + key,
     sub: 'Ordered first-match-wins targeting rules from the real API.',
     body: '<div class="card-body">' + (rows || emptyState('layers', 'No rules', 'This flag always uses its default value.')) +
-      '<form data-form="flag-rule-create" class="form-grid" style="margin-top:16px">' +
+      '<form data-form="flag-rule-create" class="form-grid mt-16">' +
       field('attribute', 'Attribute', { required: true, placeholder: 'plan', value: 'plan' }) +
       field('op', 'Operator', { type: 'select', options: selectOptions(
         [['eq', 'equals'], ['ne', 'not equals'], ['in', 'in list'], ['gt', 'greater than'], ['contains', 'contains'], ['exists', 'exists']], 'eq') }) +
@@ -8838,7 +8837,7 @@ async function openSupportReplies() {
   ]);
   const body = '<div class="card-title">Saved replies</div>' +
     (supportRows(replies, ['name', 'created_at']) || '<div class="muted small">No saved replies.</div>') +
-    '<div class="card-title" style="margin-top:16px">Macros</div>' +
+    '<div class="card-title mt-16">Macros</div>' +
     (supportRows(macros, ['name', 'actions']) || '<div class="muted small">No macros.</div>');
   openModal({
     title: 'Replies & macros',
@@ -8866,16 +8865,16 @@ async function openSupportReports() {
     api(apiW('/tickets/reports/csat')),
   ]);
   const block = function (title, value) {
-    return '<div style="flex:1;min-width:140px"><div class="card-sub">' + esc(title) + '</div>' +
+    return '<div class="flex-1-min-140"><div class="card-sub">' + esc(title) + '</div>' +
       '<div class="stat-value">' + esc(String(value === undefined || value === null ? '-' : value)) + '</div></div>';
   };
   const pairs = Object.entries(overview || {}).map(function (kv) { return block(kv[0], kv[1]); }).join('');
   openModal({
     title: 'Support reports',
     sub: 'Counts and rates come from workspace-scoped ticket and response rows.',
-    body: '<div class="card-body"><div class="row" style="gap:16px;flex-wrap:wrap">' +
+    body: '<div class="card-body"><div class="row gap-16 flex-wrap">' +
       (pairs || block('No data', '-')) + '</div>' +
-      '<div class="tiny muted" style="margin-top:12px">Conversation series: ' +
+      '<div class="tiny muted mt-12">Conversation series: ' +
       esc(String((conversations || []).length)) + ' points · CSAT series: ' +
       esc(String((csat || []).length)) + ' points</div></div>',
   });
@@ -8977,7 +8976,7 @@ async function loadInbox(token) {
   html += '</section>';
   html += '<section class="card"><div class="card-body"><div class="card-title">Support operations</div>' +
     '<div class="card-sub">All configuration is local to this workspace. No message is sent externally.</div>' +
-    '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px">' +
+    '<div class="row gap-8 flex-wrap mt-12">' +
     supportOpButton('support-teams', 'users', 'Teams') +
     supportOpButton('support-inboxes', 'inbox', 'Inboxes') +
     supportOpButton('support-labels', 'tag', 'Labels') +
@@ -10973,13 +10972,13 @@ async function loadAccessGovernance(token) {
             <label>Permissions (comma separated)<input name="permissions" placeholder="audit:read,contact:read"></label>
             <button class="btn btn-primary btn-sm" type="submit">Create role</button>
           </form>
-          <div class="section-title" style="margin-top:16px">Assign / revoke</div>
+          <div class="section-title mt-16">Assign / revoke</div>
           <form data-form="ag-custom-role-assign" class="stack-form">
             <label>Role ID<input name="role_id" required></label>
             <label>User ID<input name="user_id" required></label>
             <button class="btn btn-secondary btn-sm" type="submit">Assign</button>
           </form>
-          <form data-form="ag-custom-role-revoke" class="stack-form" style="margin-top:8px">
+          <form data-form="ag-custom-role-revoke" class="stack-form mt-8">
             <label>Role ID<input name="role_id" required></label>
             <label>User ID<input name="user_id" required></label>
             <button class="btn btn-secondary btn-sm" type="submit">Revoke</button>
@@ -10992,26 +10991,26 @@ async function loadAccessGovernance(token) {
             <label>Grants JSON<input name="grants" placeholder='{"read_only":["contact:read"]}'></label>
             <button class="btn btn-primary btn-sm" type="submit">Create scheme</button>
           </form>
-          <form data-form="ag-scheme-assign" class="stack-form" style="margin-top:8px">
+          <form data-form="ag-scheme-assign" class="stack-form mt-8">
             <label>Scheme ID<input name="scheme_id" required></label>
             <label>Project ID<input name="project_id" required></label>
             <button class="btn btn-secondary btn-sm" type="submit">Assign scheme</button>
           </form>
-          <div class="section-title" style="margin-top:16px">NV-070 permission check</div>
+          <div class="section-title mt-16">NV-070 permission check</div>
           <form data-form="ag-permission-check" class="stack-form">
             <label>Permission<input name="permission" required placeholder="notification_workflow:read"></label>
             <button class="btn btn-secondary btn-sm" type="submit">Check my permission</button>
           </form>
         </div>
       </div>
-      <div class="section-panel" style="margin-top:16px">
+      <div class="section-panel mt-16">
         <div class="section-title">Recent audit (CW-139) - real stored fields only, ip_recorded=${String(audit.ip_recorded)}</div>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>seq</th><th>type</th><th>actor</th><th>entity</th><th>occurred</th></tr></thead><tbody>
           ${auditRows.map(r => `<tr><td>${esc(r.seq)}</td><td>${esc(r.event_type)}</td><td>${esc(r.actor_id||'')}</td><td>${esc(r.entity_id||'')}</td><td>${esc(r.occurred_at||'')}</td></tr>`).join('') || '<tr><td colspan="5">No audit rows.</td></tr>'}
         </tbody></table></div>
       </div>
-      <div class="section-panel" style="margin-top:16px"><div class="section-title">Custom roles</div><pre class="code-block">${esc(JSON.stringify(roleRows, null, 2))}</pre></div>
-      <div class="section-panel" style="margin-top:16px"><div class="section-title">Schemes</div><pre class="code-block">${esc(JSON.stringify(schemeRows, null, 2))}</pre></div>
+      <div class="section-panel mt-16"><div class="section-title">Custom roles</div><pre class="code-block">${esc(JSON.stringify(roleRows, null, 2))}</pre></div>
+      <div class="section-panel mt-16"><div class="section-title">Schemes</div><pre class="code-block">${esc(JSON.stringify(schemeRows, null, 2))}</pre></div>
     `);
   } catch (err) {
     renderViewHtml(`<div class="error-state"><p>${esc(err.message)}</p></div>`);
@@ -13190,6 +13189,18 @@ function onHashChange() {
 }
 
 window.addEventListener('hashchange', onHashChange);
+if (typeof MutationObserver !== 'undefined' && document.body) {
+  const applyDynamicStyles = function (root) {
+    root.querySelectorAll('[data-bar-width]').forEach(function (el) {
+      el.style.width = el.dataset.barWidth + '%';
+    });
+    root.querySelectorAll('[data-badge-bg]').forEach(function (el) {
+      el.style.background = el.dataset.badgeBg;
+    });
+  };
+  new MutationObserver(function () { applyDynamicStyles(document.body); })
+    .observe(document.body, { childList: true, subtree: true });
+}
 boot();
 
 

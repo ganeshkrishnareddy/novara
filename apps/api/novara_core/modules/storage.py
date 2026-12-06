@@ -55,6 +55,7 @@ def _default_presign_secret() -> bytes:
 PRESIGN_SECRET = _default_presign_secret()
 PRESIGN_TTL = 3600
 MAX_UPLOAD_BYTES = int(os.getenv("NOVARA_MAX_UPLOAD_BYTES", str(25 * 1024 * 1024)))
+UPLOAD_CHUNK_SIZE = 64 * 1024
 ALLOWED_MIME = {
     "application/pdf",
     "image/png",
@@ -157,10 +158,90 @@ def _file_or_404(db: Session, workspace_id: str, file_id: str) -> StoredFile:
 def _safe_filename(name: str) -> str:
     base = os.path.basename(name).strip()
     # strip path traversal and control chars
+    base = "".join(ch for ch in base if ord(ch) >= 32 and ord(ch) != 127)
     base = base.replace("..", "").replace("/", "").replace("\\", "")
     if not base:
         base = "file"
     return f"{secrets.token_hex(8)}_{base}"
+
+
+def _safe_content_disposition(filename: str) -> str:
+    """Build an RFC 5987 Content-Disposition header safe against header injection."""
+    clean = "".join(ch for ch in (filename or "download") if ord(ch) >= 32 and ord(ch) != 127)
+    clean = os.path.basename(clean).strip() or "download"
+    ascii_fallback = (
+        clean.encode("ascii", errors="ignore")
+        .decode("ascii")
+        .replace('"', "_")
+        .replace("\\", "_")
+        .replace(";", "_")
+        .strip()
+    )
+    if not ascii_fallback:
+        ascii_fallback = "download"
+    utf8_encoded = urllib.parse.quote(clean, safe="")
+    return f'attachment; filename="{ascii_fallback}"; filename*=UTF-8\'\'{utf8_encoded}'
+
+
+async def _stream_upload(
+    file: UploadFile,
+    *,
+    workspace_id: str,
+    safe_filename: str,
+) -> tuple[str, int, str]:
+    """Stream an upload in bounded chunks, enforcing MAX_UPLOAD_BYTES without buffering."""
+    adapter = get_adapter()
+    hasher = hashlib.sha256()
+    total_bytes = 0
+
+    if isinstance(adapter, LocalStorageAdapter):
+        dest_path = _workspace_dir(workspace_id) / safe_filename
+        try:
+            with dest_path.open("wb") as out:
+                while True:
+                    chunk = await file.read(UPLOAD_CHUNK_SIZE)
+                    if not chunk:
+                        break
+                    total_bytes += len(chunk)
+                    if total_bytes > MAX_UPLOAD_BYTES:
+                        raise HTTPException(
+                            status_code=413,
+                            detail=f"file exceeds {MAX_UPLOAD_BYTES} bytes",
+                        )
+                    hasher.update(chunk)
+                    out.write(chunk)
+            return str(dest_path), total_bytes, hasher.hexdigest()
+        except Exception:
+            dest_path.unlink(missing_ok=True)
+            raise
+
+    import tempfile
+
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(delete=False) as tmp:
+            tmp_path = Path(tmp.name)
+            while True:
+                chunk = await file.read(UPLOAD_CHUNK_SIZE)
+                if not chunk:
+                    break
+                total_bytes += len(chunk)
+                if total_bytes > MAX_UPLOAD_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"file exceeds {MAX_UPLOAD_BYTES} bytes",
+                    )
+                hasher.update(chunk)
+                tmp.write(chunk)
+        dest = adapter.write(
+            workspace_id=workspace_id,
+            filename=safe_filename,
+            data=tmp_path.read_bytes(),
+        )
+        return dest, total_bytes, hasher.hexdigest()
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
 
 
 def _checksum(data: bytes) -> str:
@@ -425,40 +506,40 @@ async def upload_file(
     db: Session = Depends(get_db),
 ) -> StoredFile:
     verify_workspace(principal, workspace_id)
-    data = await file.read()
-    if len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail=f"file exceeds {MAX_UPLOAD_BYTES} bytes")
     mime = file.content_type or "application/octet-stream"
     if mime not in ALLOWED_MIME:
         raise HTTPException(status_code=415, detail=f"unsupported mime type: {mime}")
     filename = _safe_filename(file.filename or "file")
-    dest = get_adapter().write(
-        workspace_id=workspace_id, filename=filename, data=data,
+    dest, size_bytes, checksum = await _stream_upload(
+        file, workspace_id=workspace_id, safe_filename=filename,
     )
-    checksum = _checksum(data)
     stored = StoredFile(
         id=new_id(),
         workspace_id=workspace_id,
         original_name=file.filename or filename,
         filename=filename,
         mime_type=mime,
-        size_bytes=len(data),
+        size_bytes=size_bytes,
         storage_path=dest,
         checksum_sha256=checksum,
         uploaded_by=principal.user.id,
         created_at=now(),
     )
-    db.add(stored)
-    db.flush()
-    publish_event(
-        db,
-        workspace_id=workspace_id,
-        event_type=FILE_UPLOADED,
-        entity_id=stored.id,
-        payload={"filename": stored.filename, "size_bytes": stored.size_bytes, "mime_type": mime},
-        actor_id=principal.user.id,
-    )
-    db.commit()
+    try:
+        db.add(stored)
+        db.flush()
+        publish_event(
+            db,
+            workspace_id=workspace_id,
+            event_type=FILE_UPLOADED,
+            entity_id=stored.id,
+            payload={"filename": stored.filename, "size_bytes": stored.size_bytes, "mime_type": mime},
+            actor_id=principal.user.id,
+        )
+        db.commit()
+    except Exception:
+        get_adapter().delete(dest)
+        raise
     return stored
 
 
@@ -512,7 +593,7 @@ def download_file(
     from fastapi.responses import Response
 
     return Response(content=data, media_type=f.mime_type, headers={
-        "Content-Disposition": f'attachment; filename="{f.original_name}"'
+        "Content-Disposition": _safe_content_disposition(f.original_name)
     })
 
 
@@ -829,14 +910,13 @@ async def presigned_upload(
         raise HTTPException(status_code=403, detail="token workspace mismatch")
     if int(expires_at) < int(time.time()):
         raise HTTPException(status_code=410, detail="upload token expired")
-    data = await file.read()
-    if len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail=f"file exceeds {MAX_UPLOAD_BYTES} bytes")
     mime = file.content_type or content_type
     if mime not in ALLOWED_MIME:
         raise HTTPException(status_code=415, detail=f"unsupported mime type: {mime}")
     safe = _safe_filename(filename)
-    dest = get_adapter().write(workspace_id=workspace_id, filename=safe, data=data)
+    dest, size_bytes, checksum = await _stream_upload(
+        file, workspace_id=workspace_id, safe_filename=safe,
+    )
     # Note: presigned upload has no authenticated principal; record system actor
     stored = StoredFile(
         id=new_id(),
@@ -844,14 +924,18 @@ async def presigned_upload(
         original_name=filename,
         filename=safe,
         mime_type=mime,
-        size_bytes=len(data),
+        size_bytes=size_bytes,
         storage_path=dest,
-        checksum_sha256=_checksum(data),
+        checksum_sha256=checksum,
         uploaded_by="presigned",
         created_at=now(),
     )
-    db.add(stored)
-    db.commit()
+    try:
+        db.add(stored)
+        db.commit()
+    except Exception:
+        get_adapter().delete(dest)
+        raise
     return {"uploaded": True, "file_id": stored.id}
 
 
@@ -907,7 +991,7 @@ def presigned_download(
     from fastapi.responses import Response
 
     return Response(content=data, media_type=f.mime_type, headers={
-        "Content-Disposition": f'attachment; filename="{f.original_name}"'
+        "Content-Disposition": _safe_content_disposition(f.original_name)
     })
 
 

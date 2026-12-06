@@ -8,6 +8,8 @@ traffic.
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 from .conftest import auth, bootstrap
 
 API = "/api/v1/workspaces/{wid}"
@@ -154,13 +156,17 @@ def test_pl020_roadmap_groups_future_work_by_month_and_project(client):
     wid, h, pid = _ctx(client)
     base = _base(wid)
     first, second = _items(client, wid, h, pid)
+    future_base = datetime.now(timezone.utc).replace(hour=9, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    future_d1 = future_base.isoformat()
+    future_d2 = (future_base + timedelta(days=1)).isoformat()
+    expected_months = {future_base.strftime("%Y-%m"), (future_base + timedelta(days=1)).strftime("%Y-%m")}
     assert client.patch(base + f"/items/{first}/schedule", headers=h,
-                        json={"due_at": D1}).status_code == 200
+                        json={"due_at": future_d1}).status_code == 200
     assert client.patch(base + f"/items/{second}/schedule", headers=h,
-                        json={"due_at": D3}).status_code == 200
+                        json={"due_at": future_d2}).status_code == 200
     roadmap = client.get(base + "/roadmap", headers=h, params={"project_id": pid}).json()
     assert roadmap["total"] == 2
-    assert {g["month"] for g in roadmap["groups"]} == {"2026-12"}
+    assert {g["month"] for g in roadmap["groups"]} == expected_months
     assert all(g["project_id"] == pid for g in roadmap["groups"])
     assert {i["id"] for g in roadmap["groups"] for i in g["items"]} == {first, second}
     assert client.get(base + "/roadmap", headers=h,

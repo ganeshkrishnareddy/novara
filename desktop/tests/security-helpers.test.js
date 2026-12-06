@@ -12,7 +12,8 @@ const {
   sanitizeBackendEnv,
   healthClientFor,
   healthGet,
-  dataMode
+  dataMode,
+  applyCspHeader
 } = require('../src/security-helpers');
 
 test('inherited backend overrides are removed', () => {
@@ -67,4 +68,28 @@ test('healthGet delegates to the matching client', () => {
 test('data modes keep directories traversable', () => {
   assert.equal(dataMode(true), 0o700);
   assert.equal(dataMode(false), 0o600);
+});
+
+test('applyCspHeader removes case-variant CSP headers and preserves others', () => {
+  const result = applyCspHeader(
+    {
+      'content-security-policy': ["default-src *"],
+      'Content-Security-Policy': ["script-src 'unsafe-inline'"],
+      'CONTENT-SECURITY-POLICY': ["object-src *"],
+      'X-Frame-Options': ['DENY'],
+      'content-type': ['text/html; charset=utf-8']
+    },
+    "default-src 'self'"
+  );
+  assert.deepEqual(result, {
+    'X-Frame-Options': ['DENY'],
+    'content-type': ['text/html; charset=utf-8'],
+    'Content-Security-Policy': ["default-src 'self'"]
+  });
+});
+
+test('applyCspHeader handles missing responseHeaders', () => {
+  assert.deepEqual(applyCspHeader(undefined, "default-src 'self'"), {
+    'Content-Security-Policy': ["default-src 'self'"]
+  });
 });

@@ -386,7 +386,7 @@ def test_queue_counts_and_realtime_stream_route_are_registered(client):
     paths = set(app.openapi()["paths"])
     assert BASE.format(wid="{workspace_id}") + "/stream" in paths
     # Read one frame only; the feed is intentionally long-lived.
-    with client.stream("GET", BASE.format(wid=wid) + "/stream", headers=headers) as stream:
+    with client.stream("GET", BASE.format(wid=wid) + "/stream?max_ticks=1&poll_interval=0", headers=headers) as stream:
         assert stream.status_code == 200
         assert stream.headers["content-type"].startswith("text/event-stream")
         for line in stream.iter_lines():

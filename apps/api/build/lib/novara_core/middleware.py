@@ -12,6 +12,7 @@ change. Nothing here depends on an external service.
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import threading
 import time
@@ -113,13 +114,52 @@ document_limiter = SlidingWindowLimiter(
 )
 
 
+def _trusted_proxy_networks() -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+    raw = os.getenv("NOVARA_TRUSTED_PROXIES", "")
+    networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
+    for entry in raw.split(","):
+        token = entry.strip()
+        if not token:
+            continue
+        try:
+            networks.append(ipaddress.ip_network(token, strict=False))
+        except ValueError:
+            continue
+    return tuple(networks)
+
+
+def _is_trusted_proxy(
+    ip_str: str,
+    networks: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...],
+) -> bool:
+    if not networks:
+        return False
+    try:
+        addr = ipaddress.ip_address(ip_str)
+    except ValueError:
+        return False
+    return any(addr in net for net in networks)
+
+
 def _client_key(request: Request) -> str:
+    peer_ip = request.client.host.strip() if (request.client and request.client.host) else ""
+    if not peer_ip:
+        return "unknown"
+
+    trusted_networks = _trusted_proxy_networks()
+    if not _is_trusted_proxy(peer_ip, trusted_networks):
+        return peer_ip[:100]
+
     forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()[:100]
-    if request.client and request.client.host:
-        return request.client.host[:100]
-    return "unknown"
+    if not forwarded:
+        return peer_ip[:100]
+
+    hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
+    for hop in reversed(hops):
+        if not _is_trusted_proxy(hop, trusted_networks):
+            return hop[:100]
+
+    return (hops[0] if hops else peer_ip)[:100]
 
 
 def _is_document_path(path: str) -> bool:

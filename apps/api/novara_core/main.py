@@ -1583,6 +1583,8 @@ def notification_counts(
 @app.get(API + "/workspaces/{workspace_id}/notifications/stream", tags=["activity"])
 def notification_stream(
     workspace_id: str,
+    max_ticks: int = Query(720, ge=1, le=720),
+    poll_interval: float = Query(5.0, ge=0.0, le=60.0),
     principal: Principal = Depends(require(NOTIFICATION_READ)),
     db: Session = Depends(get_db),
 ):
@@ -1598,7 +1600,7 @@ def notification_stream(
 
     async def event_stream():
         last = None
-        for tick in range(720):  # one hour at five-second polls, then reconnect
+        for tick in range(max_ticks):  # one hour at five-second polls, then reconnect
             try:
                 with Session(bind) as poll_db:
                     snapshot = _notification_counts(poll_db, workspace_id, user_id)
@@ -1609,7 +1611,8 @@ def notification_stream(
                 last = snapshot
             elif tick % 12 == 0:
                 yield ": keepalive\n\n"
-            await asyncio.sleep(5)
+            if tick + 1 < max_ticks and poll_interval > 0:
+                await asyncio.sleep(poll_interval)
 
     return StreamingResponse(
         event_stream(),

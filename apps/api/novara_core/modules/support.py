@@ -1605,6 +1605,8 @@ def queue_counts(
 @router.get("/stream", tags=["support"])
 def ticket_stream(
     workspace_id: str,
+    max_ticks: int = Query(720, ge=1, le=720),
+    poll_interval: float = Query(5.0, ge=0.0, le=60.0),
     principal: Principal = Depends(require(CONTACT_READ)),
     db: Session = Depends(get_db),
 ):
@@ -1615,7 +1617,7 @@ def ticket_stream(
 
     async def event_stream():
         last = None
-        for tick in range(720):
+        for tick in range(max_ticks):
             try:
                 with Session(bind) as poll_db:
                     snapshot = _queue_counts(poll_db, workspace_id)
@@ -1626,7 +1628,8 @@ def ticket_stream(
                 last = snapshot
             elif tick % 12 == 0:
                 yield ": keepalive\n\n"
-            await asyncio.sleep(5)
+            if tick + 1 < max_ticks and poll_interval > 0:
+                await asyncio.sleep(poll_interval)
 
     return StreamingResponse(
         event_stream(),

@@ -1065,28 +1065,26 @@ def test_nv089_notification_stream_updates_without_a_manual_reload_and_is_worksp
     assert "fetch(apiW('/notifications/stream')" in app_js
     assert "loadNotificationsSilently();" in app_js
 
-    with client.stream(
-        "GET", NOTIFICATIONS.format(wid=wid) + "/stream", headers=headers
-    ) as response:
-        assert response.status_code == 200, str(response.headers)
-        assert response.headers["content-type"].startswith("text/event-stream")
-        lines = response.iter_lines()
-
-        def next_snapshot():
-            for line in lines:
+    def read_first_snapshot():
+        with client.stream(
+            "GET", NOTIFICATIONS.format(wid=wid) + "/stream?max_ticks=1&poll_interval=0", headers=headers
+        ) as response:
+            assert response.status_code == 200, str(response.headers)
+            assert response.headers["content-type"].startswith("text/event-stream")
+            for line in response.iter_lines():
                 if line.startswith("data: "):
                     return json.loads(line[len("data: "):])
             raise AssertionError("stream ended before a counts snapshot arrived")
 
-        initial = next_snapshot()
-        assert initial["unread"] == 1 and initial["total"] == 1
-        _notification(db_session, wid, owner.id, "second")
-        updated = next_snapshot()
-        assert updated["unread"] == 2 and updated["total"] == 2
-        other_snapshot = client.get(
-            NOTIFICATIONS.format(wid=other_wid) + "/counts", headers=other_headers
-        ).json()
-        assert other_snapshot["total"] == 0
+    initial = read_first_snapshot()
+    assert initial["unread"] == 1 and initial["total"] == 1
+    _notification(db_session, wid, owner.id, "second")
+    updated = read_first_snapshot()
+    assert updated["unread"] == 2 and updated["total"] == 2
+    other_snapshot = client.get(
+        NOTIFICATIONS.format(wid=other_wid) + "/counts", headers=other_headers
+    ).json()
+    assert other_snapshot["total"] == 0
 
 
 def test_nv099_templates_resolve_allowed_variables_and_reject_scripts_or_credentials(

@@ -293,6 +293,10 @@ def _b64decode(value: str) -> bytes:
     return base64.urlsafe_b64decode(padded.encode("ascii"))
 
 
+def _is_dev_mode() -> bool:
+    return os.getenv("NOVARA_DEV_MODE", "").strip().lower() in {"1", "true", "yes"}
+
+
 def load_encryption_keys(raw: str | None = None) -> tuple[dict[str, bytes], str]:
     """Return (key_id -> 32-byte key, active_key_id) from config or the dev default.
 
@@ -302,8 +306,10 @@ def load_encryption_keys(raw: str | None = None) -> tuple[dict[str, bytes], str]
     """
     configured = os.getenv(KEY_ENV) if raw is None else raw
     if configured is None or not configured.strip():
-        dev_key = hashlib.sha256(b"novara-local-dev-document-encryption-key-v1").digest()
-        return {DEV_KEY_ID: dev_key}, DEV_KEY_ID
+        if _is_dev_mode():
+            dev_key = hashlib.sha256(b"novara-local-dev-document-encryption-key-v1").digest()
+            return {DEV_KEY_ID: dev_key}, DEV_KEY_ID
+        raise ValueError(f"{KEY_ENV} must be configured when NOVARA_DEV_MODE is not enabled")
 
     keys: dict[str, bytes] = {}
     active: str | None = None
