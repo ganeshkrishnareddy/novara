@@ -106,7 +106,9 @@ jobs:
           })
           assert st in (200, 201), (st, boot)
           token = boot["access_token"]
-          ws_id = boot["workspace"]["id"]
+          _, wss = req("GET", "/api/v1/workspaces", token=token)
+          ws_list = wss.get("items", wss) if isinstance(wss, dict) else wss
+          ws_id = ws_list[0]["id"]
 
           st, contact = req("POST", "/api/v1/contacts", {
               "workspace_id": ws_id,
