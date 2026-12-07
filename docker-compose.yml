@@ -10,6 +10,7 @@ services:
       NOVARA_DB_PATH: /data/novara.sqlite3
       # Set a unique value in the environment before starting a deployed stack.
       NOVARA_PRESIGN_SECRET: ${NOVARA_PRESIGN_SECRET:-}
+      NOVARA_DATABASE_URL: ${NOVARA_DATABASE_URL:-}
       # To use PostgreSQL instead, start with `--profile postgres` and set:
       # NOVARA_DATABASE_URL: postgresql+psycopg://novara:novara@db:5432/novara
     volumes:
