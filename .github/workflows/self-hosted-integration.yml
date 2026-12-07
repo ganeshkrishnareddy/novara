@@ -98,7 +98,7 @@ jobs:
           st, health = req("GET", "/health")
           assert st == 200 and health["status"] == "ok", (st, health)
 
-          st, boot = req("POST", "/api/v1/auth/bootstrap", {
+          st, boot = req("POST", "/api/v1/setup/bootstrap", {
               "email": "ci-admin@example.com",
               "password": "StrongCiPassword!2026",
               "full_name": "CI Admin",
