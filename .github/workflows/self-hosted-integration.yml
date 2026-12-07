@@ -23,10 +23,10 @@ jobs:
 
     env:
       COMPOSE_PROJECT_NAME: novara_ci_disposable
-      POSTGRES_USER: novara_test
-      POSTGRES_PASSWORD: novara_test_password_only
-      POSTGRES_DB: novara_test_db
-      NOVARA_DATABASE_URL: postgresql+psycopg://novara_test:novara_test_password_only@postgres:5432/novara_test_db
+      POSTGRES_USER: novara
+      POSTGRES_PASSWORD: novara
+      POSTGRES_DB: novara
+      NOVARA_DATABASE_URL: postgresql+psycopg://novara:novara@db:5432/novara
       NOVARA_DEV_MODE: "0"
       NOVARA_DOCUMENT_ENCRYPTION_KEYS: "ci1:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=:active"
       NOVARA_PRESIGN_SECRET: "ci_presign_secret_do_not_use_in_prod"
@@ -42,8 +42,8 @@ jobs:
       - name: Verify PostgreSQL readiness (pg_isready + SELECT 1)
         run: |
           for i in $(seq 1 30); do
-            if docker compose exec -T postgres pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"; then
-              docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT 1;"
+            if docker compose exec -T db pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"; then
+              docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT 1;"
               echo "PostgreSQL is ready"
               exit 0
             fi
@@ -67,13 +67,13 @@ jobs:
 
       - name: Verify Alembic migration heads and pending state on PostgreSQL
         run: |
-          HEADS=$(docker compose exec -T api alembic heads | awk '{print $1}' | tr -d '\r' | sort)
-          CURR=$(docker compose exec -T api alembic current | awk '{print $1}' | tr -d '\r' | sort)
+          HEADS=$(docker compose exec -T app alembic heads | awk '{print $1}' | tr -d '\r' | sort)
+          CURR=$(docker compose exec -T app alembic current | awk '{print $1}' | tr -d '\r' | sort)
           echo "Expected heads: $HEADS | Actual current: $CURR"
           test -n "$HEADS"
           test "$HEADS" = "$CURR"
           echo "$HEADS" > /tmp/expected_alembic_head.txt
-          docker compose exec -T api alembic check
+          docker compose exec -T app alembic check
 
       - name: Run authenticated API smoke tests against PostgreSQL
         run: |
@@ -136,7 +136,7 @@ jobs:
 
       - name: Restart NOVARA container and verify data persistence
         run: |
-          docker compose restart api
+          docker compose restart app
           READY=0
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:8000/health; then
@@ -184,10 +184,10 @@ jobs:
       - name: Verify PostgreSQL pg_dump, pg_restore, and restored integrity assertions
         run: |
           EXPECTED_HEAD=$(cat /tmp/expected_alembic_head.txt | head -n 1)
-          docker compose exec -T postgres pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB" -f /tmp/novara_backup.dump
-          docker compose exec -T postgres createdb -U "$POSTGRES_USER" novara_restore_test
-          docker compose exec -T postgres pg_restore -U "$POSTGRES_USER" -d novara_restore_test /tmp/novara_backup.dump
-          docker compose exec -T postgres psql -U "$POSTGRES_USER" -d novara_restore_test -v ON_ERROR_STOP=1 -c "
+          docker compose exec -T db pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB" -f /tmp/novara_backup.dump
+          docker compose exec -T db createdb -U "$POSTGRES_USER" novara_restore_test
+          docker compose exec -T db pg_restore -U "$POSTGRES_USER" -d novara_restore_test /tmp/novara_backup.dump
+          docker compose exec -T db psql -U "$POSTGRES_USER" -d novara_restore_test -v ON_ERROR_STOP=1 -c "
             DO \$\$
             DECLARE
               v_rev text;
@@ -226,7 +226,7 @@ jobs:
               END IF;
             END \$\$;
           "
-          docker compose exec -T postgres dropdb -U "$POSTGRES_USER" novara_restore_test
+          docker compose exec -T db dropdb -U "$POSTGRES_USER" novara_restore_test
 
       - name: Collect container logs on failure
         if: failure()
