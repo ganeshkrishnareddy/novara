@@ -110,8 +110,7 @@ jobs:
           ws_list = wss.get("items", wss) if isinstance(wss, dict) else wss
           ws_id = ws_list[0]["id"]
 
-          st, contact = req("POST", "/api/v1/contacts", {
-              "workspace_id": ws_id,
+          st, contact = req("POST", f"/api/v1/workspaces/{ws_id}/contacts", {
               "email": "lead@example.com",
               "first_name": "Ada",
               "last_name": "Lovelace",
@@ -123,10 +122,10 @@ jobs:
           }, token=token)
           assert st in (200, 201), (st, proj)
 
-          st, search = req("GET", f"/api/v1/search?workspace_id={ws_id}&q=Ada", token=token)
+          st, search = req("GET", f"/api/v1/workspaces/{ws_id}/search?q=Ada", token=token)
           assert st == 200, (st, search)
 
-          st, notifs = req("GET", f"/api/v1/notifications?workspace_id={ws_id}", token=token)
+          st, notifs = req("GET", f"/api/v1/workspaces/{ws_id}/notifications", token=token)
           assert st == 200, (st, notifs)
 
           with open("/tmp/ci_smoke_state.json", "w") as f:
