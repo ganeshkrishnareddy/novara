@@ -112,7 +112,6 @@ jobs:
 
           st, contact = req("POST", f"/api/v1/workspaces/{ws_id}/contacts", {
               "email": "lead@example.com",
-              "name": "Ada Lovelace",
           }, token=token)
           assert st in (200, 201), (st, contact)
 
