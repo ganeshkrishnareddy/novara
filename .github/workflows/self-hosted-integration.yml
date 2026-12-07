@@ -112,10 +112,8 @@ jobs:
           }, token=token)
           assert st in (200, 201), (st, contact)
 
-          st, proj = req("POST", "/api/v1/projects", {
-              "workspace_id": ws_id,
+          st, proj = req("POST", f"/api/v1/workspaces/{ws_id}/projects", {
               "name": "CI Project",
-              "key": "CIP",
           }, token=token)
           assert st in (200, 201), (st, proj)
 
