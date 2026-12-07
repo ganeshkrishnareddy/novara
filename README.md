@@ -1,66 +1,77 @@
 <div align="center">
-  <img src="site/assets/img/novara-logo.svg" alt="NOVARA" width="260" />
+  <img src="site/assets/img/novara-logo.svg" alt="NOVARA" width="240" />
   <h1>NOVARA</h1>
-  <p><strong>Everything Connected. Everything Under Control.</strong></p>
+  <p><strong>Self-hosted business operating system — one shared customer record, one event spine, and governed local operations.</strong></p>
   <p>
-    <a href="https://ganeshkrishnareddy.github.io/novara/">Project site</a> ·
-    <a href="https://github.com/ganeshkrishnareddy/novara/releases/tag/v0.1.0-desktop-ci-preview">Desktop CI preview</a> ·
-    <a href="https://github.com/ganeshkrishnareddy/novara/actions/workflows/desktop-build.yml">Build workflow</a>
+    <a href="https://ganeshkrishnareddy.github.io/novara/">Project Site</a> ·
+    <a href="https://github.com/ganeshkrishnareddy/novara/releases/tag/v0.1.0-desktop-ci-preview">Desktop CI Preview</a> ·
+    <a href="https://github.com/ganeshkrishnareddy/novara/actions/workflows/desktop-build.yml">Build Workflow</a>
   </p>
 </div>
 
 ---
 
-## At a glance
+## Overview
 
-| | |
-| --- | --- |
-| Project | A self-hostable business operating system built as one connected application |
-| Stage | Active development; not a release candidate |
-| Default install | Python 3.11+ and SQLite; no hosted account, Docker, Redis or API key |
-| Verified locally | Backend suite, browser walkthrough, end-to-end workflows and a Windows desktop preview |
-| Not yet verified | Linux/macOS installers, signed binaries, container builds, live PostgreSQL and provider integrations |
-| Repository licence | Pending owner decision |
+**NOVARA** is a self-hostable business operating system built as one connected application. Instead of stitching together separate tools for CRM, sales, marketing, support, projects, and documents, NOVARA runs them as capability modules on a single shared customer identity, workspace/RBAC model, and append-only event spine.
 
-## The idea
+- **Who it is for:** Teams and builders who want full control over their operational data, self-hosted deployment, and a unified customer timeline without SaaS lock-in.
+- **Why it is different:** One `Contact` identity, server-side workspace isolation, an append-only event log, and human-in-the-loop approval gates for outreach and local agent runs.
+- **How to try it:** Run `.\scripts\start-local.ps1` (Windows) or `sh scripts/start-local.sh` (macOS/Linux) with Python 3.11+ and a modern browser. No hosted account, Docker, Redis, or external API keys are required.
+- **What is verified:** Local backend test suites, local browser walkthroughs, end-to-end connected intake workflows, and a local Windows x64 desktop preview. See [Verification & Release Status](#verification--release-status) for exact boundaries.
 
-Businesses accumulate one tool per job: a CRM here, campaigns there, support in another inbox, projects somewhere else. Each system holds part of the customer and none sees the whole journey.
+---
 
-NOVARA replaces that fragmentation with a shared customer identity, workspace and permission model, append-only event spine, and analytics stream. CRM, sales, marketing, support, feedback, projects, documents, automation and governed local agents are separate capability modules on one foundation — not ten products linked by hand.
+## Editions: Web vs. Desktop
 
-## What works today
+NOVARA is structured around two deployment models sharing the same core application:
 
-- **Foundation:** first-run setup, registration, login/logout, bcrypt hashing with SHA-256 pre-hash, revocable sessions, refresh rotation, password reset, workspace membership and invitations, seven workspace roles, and server-side cross-workspace denial.
-- **One customer record:** contacts, companies, notes, lead lifecycle, tasks, notifications, audit events and a unified customer timeline driven by one local event log.
-- **Capability modules:** CRM, lead intelligence, sales, marketing, support, feedback, analytics and experimentation, search, projects, documents and data rooms, notifications, automation, integrations and a governed agent centre.
-- **Connected workflow:** website form → contact → lead → task → notification → outreach draft → authorised approval → audit trail.
-- **Approval-gated marketing run:** audience → campaign → approval → local delivery trace → analytics, with consent, suppression and DNC rechecked at execution time. Nothing is sent outside the machine.
-- **Developer surface:** FastAPI with generated OpenAPI documentation, SQLAlchemy models, Alembic migrations (single head `b5c6d7e8f9a0`) and a documented module contract.
+| | Web Edition (Self-Hosted) | Desktop Edition (Local App) |
+| --- | --- | --- |
+| **Runtime** | Customer-managed FastAPI server + browser SPA (`apps/web/`) | Electron shell (`desktop/`) bundling the Python backend + web client |
+| **Database** | SQLite by default; PostgreSQL optional via `NOVARA_DATABASE_URL` *(live PostgreSQL unverified)* | Local SQLite database managed on the user's machine |
+| **Storage & Backups** | Customer-controlled server storage, backups, and TLS/reverse-proxy | Local filesystem storage lifecycle managed by the desktop app |
+| **Distribution** | Local Python scripts (`scripts/start-local.*`) or preparatory Docker config *(unverified)* | Native CI matrix (Windows x64, Linux x64, macOS x64/arm64); Windows x64 tested locally, **installers unsigned** |
 
-External providers are deliberately not wired in. Provider-backed features stay blocked until a real provider is configured and verified; no delivery is presented as successful when it was not.
+---
 
 ## Architecture
 
 ```text
-                 workspace + server-side permissions
+                 Workspace + Server-Side RBAC (7 roles)
                                   │
-     contact · company · lead · task · document · experiment
-                                  │
-                                  ▼
-                     append-only event spine
-                                  │
-        notifications · audit log · customer timeline · local jobs
+     Contact · Company · Lead · Task · Document · Experiment
                                   │
                                   ▼
-          draft → human approval → local trace/audit event
-                    (no external send endpoint)
+                     Append-Only Event Spine
+                                  │
+       Notifications · Audit Log · Customer Timeline · Local Jobs
+                                  │
+                                  ▼
+          Draft ──► Human Approval ──► Local Trace / Audit Event
+                   (external providers boundary-stubbed)
 ```
 
-Every authenticated endpoint resolves identity on the server, checks workspace membership and filters by `workspace_id`. Modules own their tables and event types; shared core files are not edited by module work. See [MODULE_CONTRACT.md](docs/architecture/MODULE_CONTRACT.md) and [CONTRACTS.md](docs/architecture/CONTRACTS.md).
+Every authenticated endpoint resolves identity on the server, verifies workspace membership, and scopes queries by `workspace_id`. Capability modules own their tables and event types without modifying shared core files. See [MODULE_CONTRACT.md](docs/architecture/MODULE_CONTRACT.md) and [CONTRACTS.md](docs/architecture/CONTRACTS.md).
 
-## Quick start
+---
 
-Requires Python 3.11 or newer (3.12 recommended) and a modern browser.
+## Core Capability Modules
+
+All capability modules live under `apps/api/novara_core/modules/` and expose REST endpoints via FastAPI (`/docs` for OpenAPI):
+
+- **Foundation & Governance:** First-run bootstrap, registration, revocable sessions, refresh rotation, password reset, workspace invitations, 7 workspace roles, and cross-workspace denial.
+- **CRM & Lead Intelligence:** Unified `Contact` and `Company` records, notes, lead lifecycle, tasks, and a unified customer timeline.
+- **Sales, Marketing & Support:** Pipeline tracking, audience/campaign management with consent/suppression/DNC checks, support tickets, and saved replies.
+- **Projects, Documents & Search:** Project intake, work-item grouping, document metadata & data-room records, and local search.
+- **Analytics, Automation & Agent Center:** Experimentation/analytics streams, local workflow triggers, and a governed AI agent center with approval-gated runs.
+- **Integrations:** Capability catalog and non-sensitive settings UI; external providers are deliberately boundary-stubbed and blocked until real credentials/adapters are configured.
+
+---
+
+## Quick Start (Local Web Edition)
+
+Requires **Python 3.11+** (3.12 recommended) and a modern browser.
 
 ```powershell
 # Windows PowerShell
@@ -68,93 +79,69 @@ Requires Python 3.11 or newer (3.12 recommended) and a modern browser.
 ```
 
 ```sh
-# macOS / Linux / Termux
+# macOS / Linux
 sh scripts/start-local.sh
 ```
 
-Both scripts create a local virtual environment, install the project in editable mode and start the API at <http://localhost:8000>. Complete first-run setup there; interactive API documentation is at <http://localhost:8000/docs>. A SQLite file is created in the project folder, and neither a licence key nor a hosted account is needed. See [INSTALL.md](docs/INSTALL.md) for manual steps and troubleshooting.
+1. Open <http://localhost:8000> and complete first-run setup.
+2. Interactive API docs are available at <http://localhost:8000/docs>.
+3. Data is stored locally in `novara_dev.sqlite3` at the repository root.
 
-To run the backend suite:
+To run the backend test suite:
 
 ```sh
 python -m pip install -e "./apps/api[dev]"
 python -m pytest apps/api/tests -q
 ```
 
-## Verification
+See [INSTALL.md](docs/INSTALL.md) for manual setup, optional PostgreSQL configuration, and troubleshooting.
 
-Results below are recorded in the repository, not estimates. A rendered route or a 200 response is not treated as feature acceptance.
+---
 
-| Check | Recorded outcome | Evidence |
-| --- | --- | --- |
-| Backend suite | 1,641 passed, 4 warnings, exit 0 | [full suite log](docs/evidence/t131-fullsuite-clean-20261124.txt) |
-| Feature catalogue | 1,488 rows: 1,418 verified complete, 70 compatible replacements, 0 not-implemented | [completion dashboard](docs/FEATURE_PARITY/COMPLETION_DASHBOARD.md) |
-| API surface | 293 checks passed under recorded expectations | [final QA report](docs/QA/MASTER_QA_REPORT.md) |
-| End-to-end flows | 61 records: 52 pass, 9 informational, 0 fail | [workflow results](docs/QA/END_TO_END_WORKFLOW_RESULTS.md) |
-| Security / negative checks | 17 of 17 passed under recorded expectations | [security results](docs/QA/SECURITY_TEST_RESULTS.md) |
-| Browser UI | 50 configured module routes rendered | [final QA report](docs/QA/MASTER_QA_REPORT.md) |
+## Verification & Release Status
 
-Migration head, test commands and earlier runs are in [TEST_RESULTS.md](docs/TEST_RESULTS.md). Remaining QA limitations are listed in [KNOWN_LIMITATIONS.md](docs/QA/KNOWN_LIMITATIONS.md).
+**Stage:** Active development — **not a production release candidate**.
 
-## Repository layout
+- **Verified locally:**
+  - Backend pytest suites, Alembic SQLite migration round-trips, and security/negative regression checks.
+  - Local browser walkthroughs covering core CRM, operations, AI Agent Center, and Integrations screens.
+  - Connected end-to-end intake workflow (website form → contact → lead → task → notification → outreach draft → human approval → audit trail).
+  - Windows x64 Electron desktop installer built and install-tested locally.
+- **Unverified / Known Boundaries:**
+  - **PostgreSQL & Docker:** Configuration and Alembic compilation exist, but live PostgreSQL servers and container builds have not been verified.
+  - **Desktop Installers:** Windows and macOS/Linux installers are **unsigned**; Linux and macOS CI builds have not yet been verified on runners.
+  - **External Integrations:** Email, SMS, WhatsApp, push, payment, OAuth/SSO, and hosted AI providers are boundary-stubbed; no external messages are sent.
+  - **Security:** Smoke-level negative checks passed, but login rate limiting, email ownership verification, formal penetration testing, and live PostgreSQL RLS remain open.
+
+See [PROJECT_STATUS.md](docs/PROJECT_STATUS.md), [TEST_RESULTS.md](docs/TEST_RESULTS.md), and [KNOWN_LIMITATIONS.md](docs/QA/KNOWN_LIMITATIONS.md) for full details.
+
+---
+
+## Security & Privacy
+
+Report vulnerabilities privately via [SECURITY_REPORT.md](docs/SECURITY_REPORT.md). Implemented controls include server-side identity resolution, workspace isolation, salted bcrypt password hashing (with SHA-256 pre-hash), revocable sessions, refresh token rotation, and an append-only audit log. Do not expose this build to untrusted networks until open security gaps (rate limiting, TLS/reverse proxy, and live DB hardening) are addressed.
+
+---
+
+## Repository Layout
 
 | Path | Contents |
 | --- | --- |
-| `apps/api/` | FastAPI application, capability modules, models, migrations and tests |
+| `apps/api/` | FastAPI application, capability modules, SQLAlchemy models, Alembic migrations, and pytest suite |
 | `apps/web/` | Vanilla JavaScript light-theme web client |
-| `desktop/` | Electron shell, native build payloads and desktop documentation |
-| `site/` | Public marketing portal prepared for GitHub Pages |
-| `scripts/` | Local start, QA and maintenance scripts |
-| `docs/` | Architecture, status, QA evidence, licensing and release documentation |
-| `artifacts/` | Local QA evidence: screenshots, recordings, logs and verification files |
-| `deliverables/` | Reference website deliverable prepared during research |
+| `desktop/` | Electron shell, native build payloads, and desktop documentation |
+| `site/` | Public marketing portal for GitHub Pages |
+| `scripts/` | Local start, QA, and maintenance scripts |
+| `docs/` | Architecture, status, QA evidence, licensing, and release documentation |
 
-Browser-profile caches, local databases and generated worktree copies are deliberately excluded from the repository.
+---
 
-## Desktop preview
+## Documentation & Links
 
-The `desktop/` folder contains an Electron shell that starts the bundled backend and serves the existing web client from one process. `.github/workflows/desktop-build.yml` defines a four-leg native matrix — Windows x64, Linux x64, macOS x64 and macOS arm64 — with backend checks, payload smoke tests, checksums, manifests and run-scoped artifact uploads.
-
-A Windows x64 installer was built and install-tested locally. Linux and macOS artifacts are CI-configured only: no successful runner result or checksum exists for them yet. The native CI scope is identified by the [v0.1.0-desktop-ci-preview](https://github.com/ganeshkrishnareddy/novara/releases/tag/v0.1.0-desktop-ci-preview) prerelease from commit `c6e68da`. It is unsigned, attaches no binaries and is not a production release.
-
-## Documentation
-
-- [Project site](https://ganeshkrishnareddy.github.io/novara/) — product overview, workflows, FAQ and install guidance
-- [Project status](docs/PROJECT_STATUS.md) — phase-by-phase implementation state
-- [Test results](docs/TEST_RESULTS.md) — commands actually run and their outcomes
-- [Blockers and decisions](docs/BLOCKERS.md) — what remains open
-- [Native CI preparation review](docs/DESKTOP_RELEASE/CI_NATIVE_PREP_REVIEW.md) — desktop build scope and gates
-- [Deployment runbook](docs/DEPLOYMENT_RUNBOOK.md) and [known limitations](docs/QA/KNOWN_LIMITATIONS.md)
-- [Website claims audit](docs/WEBSITE_CONTENT_CLAIMS_AUDIT.md) — how public claims are checked against evidence
-
-## Screenshots and demo
-
-Screenshots are genuine local QA captures using synthetic records.
-
-[![Command Center](artifacts/final_qa_2026-11-24/screenshots/01_dashboard.png)](artifacts/final_qa_2026-11-24/screenshots/01_dashboard.png)
-[![Contacts](artifacts/final_qa_2026-11-24/screenshots/02_contacts.png)](artifacts/final_qa_2026-11-24/screenshots/02_contacts.png)
-[![Campaign Studio](artifacts/final_qa_2026-11-24/screenshots/04_campaign_studio.png)](artifacts/final_qa_2026-11-24/screenshots/04_campaign_studio.png)
-
-Three MP4 recordings were made from the running application with synthetic data: [Product Demo 2.0](artifacts/demo_v2_work/videos/NOVARA_Product_Demo_2.0.mp4), [Product Demo 1.0](artifacts/final_qa_2026-11-24/videos/NOVARA_Product_Demo_1.0.mp4) and the [QA evidence walkthrough](artifacts/final_qa_2026-11-24/videos/NOVARA_Complete_QA_Walkthrough.mp4). Chapter timings are in [VIDEO_CHAPTER_INDEX.md](docs/QA/VIDEO_CHAPTER_INDEX.md). These recordings demonstrate observed local actions, not per-feature acceptance or real customer activity.
-
-## Security and privacy
-
-Report vulnerabilities privately via [SECURITY_REPORT.md](docs/SECURITY_REPORT.md). Verified controls include server-side identity, workspace isolation, bcrypt hashing, hashed random tokens, refresh rotation, revocable sessions, permission checks in the dependency layer and an append-only audit log. The QA pass recorded 17 of 17 negative checks passing; this is smoke-level evidence, not a penetration test or a finished audit. No login rate limiting in the audited build, unverified email ownership, dependency/secret scanning and live PostgreSQL RLS remain open. Do not treat this build as secure for a networked deployment until those gaps close.
-
-The prepared static site has no analytics, tracking pixels, cookies, third-party scripts or secrets and makes no external requests. That is a local preparation fact, not a certification.
-
-## Known boundaries
-
-NOVARA is not production-ready. There is no hosted service, native mobile installer, managed backup, signed binary or outbound notification delivery in this build. Container builds, a live PostgreSQL server, non-Chromium browsers and provider credentials are unverified. The repository licence is an owner decision, so this code should be described as an open-source foundation subject to final licensing review — not as an openly licensed release.
-
-## Licence and attribution
-
-Upstream licence review is complete: see [LICENSE_COMPLIANCE.md](docs/research/LICENSE_COMPLIANCE.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Formbricks, Meilisearch, GrowthBook, Papermark, Plane, Mautic, Chatwoot, Novu, Marketing Skills and Sellbird informed the capability scope through functional comparison only. No source code from those projects was copied into NOVARA, and no affiliation or endorsement is implied.
-
-## Contributing
-
-Issues and pull requests are welcome. Review is based on reproducible work and published criteria, never on stars or follows; no feature is gated behind social engagement. See [COMMUNITY_CONTRIBUTION_PROGRAM.md](docs/COMMUNITY_CONTRIBUTION_PROGRAM.md). For questions, use [GitHub Discussions](https://github.com/ganeshkrishnareddy/novara/discussions).
-
-## Release policy
-
-The native desktop CI scope was merged into `main` on 25 November 2026 and is identified by the public prerelease tag `v0.1.0-desktop-ci-preview`. No full production release, signed binary, force-push or history rewrite was performed. Product code is published only with owner authorisation.
+- [Project Site](https://ganeshkrishnareddy.github.io/novara/) — product overview, workflows, and FAQ
+- [Install Guide](docs/INSTALL.md) — local setup, optional PostgreSQL, and Docker notes
+- [Project Status](docs/PROJECT_STATUS.md) — phase-by-phase implementation state
+- [Test Results](docs/TEST_RESULTS.md) — recorded test commands and outcomes
+- [Known Limitations](docs/QA/KNOWN_LIMITATIONS.md) — QA scope and open boundaries
+- [Deployment Runbook](docs/DEPLOYMENT_RUNBOOK.md) — self-hosting and operational notes
+- [Licence & Attribution](THIRD_PARTY_NOTICES.md) — third-party notices and licence compliance (`docs/research/LICENSE_COMPLIANCE.md`); repository licence is pending owner decision.
