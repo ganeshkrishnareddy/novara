@@ -101,7 +101,7 @@ jobs:
           st, boot = req("POST", "/api/v1/setup/bootstrap", {
               "email": "ci-admin@example.com",
               "password": "StrongCiPassword!2026",
-              "full_name": "CI Admin",
+              "display_name": "CI Admin",
               "workspace_name": "CI Workspace",
           })
           assert st in (200, 201), (st, boot)
