@@ -78,7 +78,7 @@ jobs:
       - name: Run authenticated API smoke tests against PostgreSQL
         run: |
           python3 - <<'PY'
-          import json, urllib.request
+          import json, urllib.request, urllib.error
 
           BASE = "http://127.0.0.1:8000"
 
@@ -88,8 +88,12 @@ jobs:
                   headers["Authorization"] = f"Bearer {token}"
               data = json.dumps(body).encode() if body is not None else None
               r = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
-              with urllib.request.urlopen(r, timeout=15) as resp:
-                  return resp.status, json.loads(resp.read().decode())
+              try:
+                  with urllib.request.urlopen(r, timeout=15) as resp:
+                      return resp.status, json.loads(resp.read().decode())
+              except urllib.error.HTTPError as e:
+                  print(f"HTTP_ERR {method} {path} -> {e.code}: {e.read().decode()}")
+                  raise
 
           st, health = req("GET", "/health")
           assert st == 200 and health["status"] == "ok", (st, health)
