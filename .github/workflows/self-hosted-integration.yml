@@ -112,8 +112,7 @@ jobs:
 
           st, contact = req("POST", f"/api/v1/workspaces/{ws_id}/contacts", {
               "email": "lead@example.com",
-              "first_name": "Ada",
-              "last_name": "Lovelace",
+              "name": "Ada Lovelace",
           }, token=token)
           assert st in (200, 201), (st, contact)
 
@@ -176,10 +175,10 @@ jobs:
           assert st == 200 and "access_token" in login, (st, login)
           token = login["access_token"]
 
-          st, contact = req("GET", f"/api/v1/contacts/{state['contact_id']}", token=token)
+          st, contact = req("GET", f"/api/v1/workspaces/{state['workspace_id']}/contacts/{state['contact_id']}", token=token)
           assert st == 200 and contact["id"] == state["contact_id"] and contact["email"] == "lead@example.com", (st, contact)
 
-          st, proj = req("GET", f"/api/v1/projects/{state['project_id']}", token=token)
+          st, proj = req("GET", f"/api/v1/workspaces/{state['workspace_id']}/projects/{state['project_id']}", token=token)
           assert st == 200 and proj["id"] == state["project_id"] and proj["name"] == "CI Project", (st, proj)
           print("PERSISTENCE_AFTER_RESTART_OK")
           PY
