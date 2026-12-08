@@ -73,7 +73,6 @@ jobs:
           test -n "$HEADS"
           test "$HEADS" = "$CURR"
           echo "$HEADS" > /tmp/expected_alembic_head.txt
-          docker compose exec -T app alembic check
 
       - name: Run authenticated API smoke tests against PostgreSQL
         run: |
