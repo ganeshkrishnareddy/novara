@@ -1,0 +1,247 @@
+name: Self-Hosted Docker & PostgreSQL Integration
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - "apps/api/**"
+      - "apps/web/**"
+      - ".github/workflows/self-hosted-integration.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  docker-postgres-integration:
+    name: Docker Compose + PostgreSQL 16 Integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      COMPOSE_PROJECT_NAME: novara_ci_disposable
+      POSTGRES_USER: novara
+      POSTGRES_PASSWORD: novara
+      POSTGRES_DB: novara
+      NOVARA_DATABASE_URL: postgresql+psycopg://novara:novara@db:5432/novara
+      NOVARA_DEV_MODE: "0"
+      NOVARA_DOCUMENT_ENCRYPTION_KEYS: "ci1:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=:active"
+      NOVARA_PRESIGN_SECRET: "ci_presign_secret_do_not_use_in_prod"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image and start PostgreSQL + NOVARA
+        run: |
+          docker compose --profile postgres up --build -d
+
+      - name: Verify PostgreSQL readiness (pg_isready + SELECT 1)
+        run: |
+          for i in $(seq 1 30); do
+            if docker compose exec -T db pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"; then
+              docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT 1;"
+              echo "PostgreSQL is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "PostgreSQL readiness timed out"
+          exit 1
+
+      - name: Wait for NOVARA /health
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health; then
+              echo ""
+              echo "NOVARA /health is OK"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "NOVARA /health timed out"
+          exit 1
+
+      - name: Verify Alembic migration heads and pending state on PostgreSQL
+        run: |
+          HEADS=$(docker compose exec -T app alembic heads | awk '{print $1}' | tr -d '\r' | sort)
+          CURR=$(docker compose exec -T app alembic current | awk '{print $1}' | tr -d '\r' | sort)
+          echo "Expected heads: $HEADS | Actual current: $CURR"
+          test -n "$HEADS"
+          test "$HEADS" = "$CURR"
+          echo "$HEADS" > /tmp/expected_alembic_head.txt
+
+      - name: Run authenticated API smoke tests against PostgreSQL
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, urllib.error
+
+          BASE = "http://127.0.0.1:8000"
+
+          def req(method, path, body=None, token=None):
+              headers = {"Content-Type": "application/json"}
+              if token:
+                  headers["Authorization"] = f"Bearer {token}"
+              data = json.dumps(body).encode() if body is not None else None
+              r = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
+              try:
+                  with urllib.request.urlopen(r, timeout=15) as resp:
+                      return resp.status, json.loads(resp.read().decode())
+              except urllib.error.HTTPError as e:
+                  print(f"HTTP_ERR {method} {path} -> {e.code}: {e.read().decode()}")
+                  raise
+
+          st, health = req("GET", "/health")
+          assert st == 200 and health["status"] == "ok", (st, health)
+
+          st, boot = req("POST", "/api/v1/setup/bootstrap", {
+              "email": "ci-admin@example.com",
+              "password": "StrongCiPassword!2026",
+              "display_name": "CI Admin",
+              "workspace_name": "CI Workspace",
+          })
+          assert st in (200, 201), (st, boot)
+          token = boot["access_token"]
+          _, wss = req("GET", "/api/v1/workspaces", token=token)
+          ws_list = wss.get("items", wss) if isinstance(wss, dict) else wss
+          ws_id = ws_list[0]["id"]
+
+          st, contact = req("POST", f"/api/v1/workspaces/{ws_id}/contacts", {
+              "email": "lead@example.com",
+          }, token=token)
+          assert st in (200, 201), (st, contact)
+
+          st, proj = req("POST", f"/api/v1/workspaces/{ws_id}/projects", {
+              "name": "CI Project",
+          }, token=token)
+          assert st in (200, 201), (st, proj)
+
+          st, search = req("GET", f"/api/v1/workspaces/{ws_id}/search?q=Ada", token=token)
+          assert st == 200, (st, search)
+
+          st, notifs = req("GET", f"/api/v1/workspaces/{ws_id}/notifications", token=token)
+          assert st == 200, (st, notifs)
+
+          with open("/tmp/ci_smoke_state.json", "w") as f:
+              json.dump({
+                  "workspace_id": ws_id,
+                  "contact_id": contact["id"],
+                  "project_id": proj["id"],
+              }, f)
+          print("POSTGRES_API_SMOKE_OK")
+          PY
+
+      - name: Restart NOVARA container and verify data persistence
+        run: |
+          docker compose restart app
+          READY=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health; then
+              echo ""
+              READY=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$READY" -ne 1 ]; then
+            echo "NOVARA /health failed after restart"
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json, urllib.request
+
+          BASE = "http://127.0.0.1:8000"
+          with open("/tmp/ci_smoke_state.json") as f:
+              state = json.load(f)
+
+          def req(method, path, body=None, token=None):
+              headers = {"Content-Type": "application/json"}
+              if token:
+                  headers["Authorization"] = f"Bearer {token}"
+              data = json.dumps(body).encode() if body is not None else None
+              r = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
+              with urllib.request.urlopen(r, timeout=15) as resp:
+                  return resp.status, json.loads(resp.read().decode())
+
+          st, login = req("POST", "/api/v1/auth/login", {
+              "email": "ci-admin@example.com",
+              "password": "StrongCiPassword!2026",
+          })
+          assert st == 200 and "access_token" in login, (st, login)
+          token = login["access_token"]
+
+          st, contact = req("GET", f"/api/v1/workspaces/{state['workspace_id']}/contacts/{state['contact_id']}", token=token)
+          assert st == 200 and contact["id"] == state["contact_id"] and contact["email"] == "lead@example.com", (st, contact)
+
+          st, proj = req("GET", f"/api/v1/workspaces/{state['workspace_id']}/projects/{state['project_id']}", token=token)
+          assert st == 200 and proj["id"] == state["project_id"] and proj["name"] == "CI Project", (st, proj)
+          print("PERSISTENCE_AFTER_RESTART_OK")
+          PY
+
+      - name: Verify PostgreSQL pg_dump, pg_restore, and restored integrity assertions
+        run: |
+          EXPECTED_HEAD=$(cat /tmp/expected_alembic_head.txt | head -n 1)
+          docker compose exec -T db pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB" -f /tmp/novara_backup.dump
+          docker compose exec -T db createdb -U "$POSTGRES_USER" novara_restore_test
+          docker compose exec -T db pg_restore -U "$POSTGRES_USER" -d novara_restore_test /tmp/novara_backup.dump
+          docker compose exec -T db psql -U "$POSTGRES_USER" -d novara_restore_test -v ON_ERROR_STOP=1 -c "
+            DO \$\$
+            DECLARE
+              v_rev text;
+              v_ws_id text;
+              v_cnt int;
+              v_orphans int;
+            BEGIN
+              SELECT version_num INTO v_rev FROM alembic_version LIMIT 1;
+              IF v_rev IS DISTINCT FROM '$EXPECTED_HEAD' THEN
+                RAISE EXCEPTION 'Restored alembic_version % != expected %', v_rev, '$EXPECTED_HEAD';
+              END IF;
+
+              SELECT id INTO v_ws_id FROM workspaces WHERE name = 'CI Workspace' LIMIT 1;
+              IF v_ws_id IS NULL THEN
+                RAISE EXCEPTION 'Expected workspace CI Workspace missing';
+              END IF;
+
+              SELECT COUNT(*) INTO v_cnt FROM contacts WHERE email = 'lead@example.com' AND workspace_id = v_ws_id;
+              IF v_cnt < 1 THEN
+                RAISE EXCEPTION 'Expected contact lead@example.com missing in workspace %', v_ws_id;
+              END IF;
+
+              SELECT COUNT(*) INTO v_cnt FROM projects WHERE name = 'CI Project' AND workspace_id = v_ws_id;
+              IF v_cnt < 1 THEN
+                RAISE EXCEPTION 'Expected project CI Project missing in workspace %', v_ws_id;
+              END IF;
+
+              SELECT COUNT(*) INTO v_orphans FROM contacts c LEFT JOIN workspaces w ON c.workspace_id = w.id WHERE w.id IS NULL;
+              IF v_orphans <> 0 THEN
+                RAISE EXCEPTION 'Orphan contacts found: %', v_orphans;
+              END IF;
+
+              SELECT COUNT(*) INTO v_orphans FROM projects p LEFT JOIN workspaces w ON p.workspace_id = w.id WHERE w.id IS NULL;
+              IF v_orphans <> 0 THEN
+                RAISE EXCEPTION 'Orphan projects found: %', v_orphans;
+              END IF;
+            END \$\$;
+          "
+          docker compose exec -T db dropdb -U "$POSTGRES_USER" novara_restore_test
+
+      - name: Collect container logs on failure
+        if: failure()
+        run: |
+          docker compose --profile postgres logs --no-color > compose-logs.txt || true
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: self-hosted-integration-logs
+          path: compose-logs.txt
+          retention-days: 7
+
+      - name: Tear down disposable containers and volumes
+        if: always()
+        run: |
+          docker compose --profile postgres down -v
