@@ -63,8 +63,8 @@ def upgrade() -> None:
 
     # Existing delivered messages have been displayed if they were read.
     op.execute(
-        "UPDATE notifications SET seen = 1, "
-        "seen_at = COALESCE(created_at, CURRENT_TIMESTAMP) WHERE read = 1"
+        "UPDATE notifications SET seen = TRUE, "
+        "seen_at = COALESCE(created_at, CURRENT_TIMESTAMP) WHERE read = TRUE"
     )
 
     if "workspace_notification_settings" not in tables:

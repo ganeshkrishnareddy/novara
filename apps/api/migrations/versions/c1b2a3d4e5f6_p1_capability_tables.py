@@ -102,10 +102,7 @@ def _tables():
 
 def upgrade() -> None:
     bind = op.get_bind()
-    inspector = sa.inspect(bind)
-    for name, table in _tables().items():
-        if not inspector.has_table(name):
-            table.create(bind)
+    Base.metadata.create_all(bind, tables=list(_tables().values()), checkfirst=True)
 
 
 def downgrade() -> None:
